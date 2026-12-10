@@ -696,16 +696,6 @@
           <span class="nav-indicator hidden w-2.5 h-2.5 rounded-full bg-[#8a6500] shrink-0 sidebar-text"></span>
         </button>
 
-        <!-- Botão Envio das Carteiras (Importar do Navegador para o Banco ignorando duplicados) -->
-        <button type="button" onclick="importarCarteirasDoNavegador()" id="navBtn-envio-carteiras" class="nav-item w-full flex items-center justify-between px-4 py-3 rounded-2xl text-emerald-300 hover:text-white hover:bg-emerald-500/15 border border-emerald-500/20 transition-all cursor-pointer group" title="Importar carteiras salvas neste navegador para o banco de dados (ignora duplicadas)">
-          <div class="flex items-center gap-3.5">
-            <svg class="w-5 h-5 flex-shrink-0 text-emerald-400 group-hover:text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-            </svg>
-            <span class="sidebar-text text-sm font-semibold tracking-wide">Envio das Carteiras</span>
-          </div>
-        </button>
-
         <!-- 5. Aba Galeria de Fotos & Arenas -->
         <button onclick="switchTab('galeria')" id="navBtn-galeria" class="nav-item w-full flex items-center justify-between px-4 py-3 rounded-2xl text-slate-300 hover:text-white hover:bg-white/5 transition-all cursor-pointer group" title="Galeria de Fotos">
           <div class="flex items-center gap-3.5">
