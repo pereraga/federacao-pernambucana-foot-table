@@ -696,6 +696,16 @@
           <span class="nav-indicator hidden w-2.5 h-2.5 rounded-full bg-[#8a6500] shrink-0 sidebar-text"></span>
         </button>
 
+        <!-- Botão Envio das Carteiras (Importar do Navegador para o Banco ignorando duplicados) -->
+        <button type="button" onclick="importarCarteirasDoNavegador()" id="navBtn-envio-carteiras" class="nav-item w-full flex items-center justify-between px-4 py-3 rounded-2xl text-emerald-300 hover:text-white hover:bg-emerald-500/15 border border-emerald-500/20 transition-all cursor-pointer group" title="Importar carteiras salvas neste navegador para o banco de dados (ignora duplicadas)">
+          <div class="flex items-center gap-3.5">
+            <svg class="w-5 h-5 flex-shrink-0 text-emerald-400 group-hover:text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            <span class="sidebar-text text-sm font-semibold tracking-wide">Envio das Carteiras</span>
+          </div>
+        </button>
+
         <!-- 5. Aba Galeria de Fotos & Arenas -->
         <button onclick="switchTab('galeria')" id="navBtn-galeria" class="nav-item w-full flex items-center justify-between px-4 py-3 rounded-2xl text-slate-300 hover:text-white hover:bg-white/5 transition-all cursor-pointer group" title="Galeria de Fotos">
           <div class="flex items-center gap-3.5">
@@ -16371,6 +16381,87 @@ $;
         console.warn('Aviso na migração de dados do navegador:', e);
       }
     }
+
+    async function importarCarteirasDoNavegador() {
+      const btn = document.getElementById('navBtn-envio-carteiras');
+      try {
+        const rawAthletesLocal = localStorage.getItem('pe_athletes_db');
+        if (!rawAthletesLocal) {
+          if (typeof showToast === 'function') showToast('Nenhuma carteira local encontrada neste navegador.', true);
+          return;
+        }
+        const localAthletes = JSON.parse(rawAthletesLocal);
+        if (!Array.isArray(localAthletes) || localAthletes.length === 0) {
+          if (typeof showToast === 'function') showToast('Nenhuma carteira local encontrada neste navegador.', true);
+          return;
+        }
+
+        const targetDb = (typeof supabaseSecondaryClient !== 'undefined' && supabaseSecondaryClient)
+          ? supabaseSecondaryClient
+          : supabaseClient;
+        if (!targetDb) {
+          if (typeof showToast === 'function') showToast('Banco de dados indisponível no momento.', true);
+          return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (typeof showToast === 'function') showToast(`Verificando ${localAthletes.length} carteiras do navegador...`);
+
+        const { data: dbAthletes } = await safeSupabaseCall(
+          targetDb.from('atletas').select('codigo'),
+          5000
+        ).catch(() => ({ data: [] }));
+
+        const existingCodes = new Set((dbAthletes || []).map(a => String(a.codigo || '').trim()));
+        const nowIso = new Date().toISOString();
+        const missingAthletes = localAthletes.filter(a => {
+          const cod = String(a && a.codigo ? a.codigo : '').trim();
+          return cod && !existingCodes.has(cod);
+        }).map(a => ({
+          codigo: String(a.codigo).trim(),
+          nome: String(a.nome || '').trim().toUpperCase(),
+          cpf: a.cpf || '',
+          nascimento: a.nascimento || a.nasc || '',
+          telefone: a.telefone || '',
+          municipio: a.municipio || '',
+          categoria: a.categoria || 'AMADOR',
+          modalidade: a.modalidade || 'SOLO (INDIVIDUAL)',
+          clube: a.clube || a.modalidade || 'SOLO (INDIVIDUAL)',
+          federado: String(a.federado || a.codigo).trim(),
+          validade: a.validade || '12/2026',
+          status: a.status || 'HOMOLOGADO',
+          foto_url: a.foto_url || a.fotoUrl || '',
+          updated_at: nowIso
+        }));
+
+        const ignoradas = localAthletes.length - missingAthletes.length;
+        if (missingAthletes.length === 0) {
+          if (typeof showToast === 'function') showToast(`✓ Todas as ${localAthletes.length} carteiras já estão no banco (${ignoradas} duplicadas ignoradas).`);
+          return;
+        }
+
+        const { error } = await safeSupabaseCall(
+          targetDb.from('atletas').upsert(missingAthletes, { onConflict: 'codigo', ignoreDuplicates: true }),
+          8000
+        );
+        if (error) {
+          if (typeof showToast === 'function') showToast('Erro ao importar carteiras: ' + error.message, true);
+          return;
+        }
+
+        if (typeof loadAthletesFromSupabase === 'function') {
+          await loadAthletesFromSupabase(true);
+        }
+        if (typeof showToast === 'function') {
+          showToast(`✓ ${missingAthletes.length} carteiras enviadas para o banco! (${ignoradas} duplicadas ignoradas)`);
+        }
+      } catch (e) {
+        if (typeof showToast === 'function') showToast('Erro ao enviar carteiras do navegador.', true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+    window.importarCarteirasDoNavegador = importarCarteirasDoNavegador;
 
     function initGlobalRealtimeSync() {
       if (typeof supabaseClient === 'undefined' || !supabaseClient || typeof supabaseClient.channel !== 'function') return;
