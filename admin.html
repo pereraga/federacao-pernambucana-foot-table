@@ -1620,7 +1620,7 @@
               <div>
                 <h4 class="font-bold text-white text-sm flex items-center gap-2">
                   <span>Jogadores Recentes Aguardando Homologação</span>
-                  <span id="badgeCountPendentes" class="bg-amber-500 text-black font-extrabold text-[10px] px-2 py-0.5 rounded-full">0</span>
+                  <span id="badgeCountPendentes" class="bg-amber-500 text-black font-extrabold text-[10px] px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 inline-flex items-center gap-1">0</span>
                 </h4>
                 <p class="text-xs text-amber-200/80">Existem atletas criados recentemente que precisam ser homologados para constarem na validação pública oficial do site.</p>
               </div>
