@@ -11785,8 +11785,8 @@
             <td class="py-3 px-4 text-slate-300">${a.municipio || '- PE'}</td>
             <td class="py-3 px-4 text-pe-gold font-bold">${a.modalidade || 'SOLO'}</td>
             <td class="py-3 px-4">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.status === 'REGULAR' ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/30' : 'bg-amber-950/60 text-amber-400 border border-amber-500/30'}">
-                ${a.status || 'REGULAR'}
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${(a.status === 'REGULAR' || a.status === 'HOMOLOGADO' || !a.status) ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/50' : (a.status === 'DESABILITADO' || a.status === 'INATIVO' ? 'bg-rose-950/80 text-rose-400 border border-rose-500/50' : 'bg-amber-950/60 text-amber-400 border border-amber-500/30')}">
+                ${a.status || 'HOMOLOGADO'}
               </span>
             </td>
             <td class="py-3 px-4 text-right">
