@@ -26,57 +26,48 @@ export default async function handler(req, res) {
 
   try {
     const cleanUrl = supabaseUrl.replace(/\/$/, '');
+    const nowIso = new Date().toISOString();
+    const signal = AbortSignal.timeout(3000);
 
-    // 1. Executa leitura na tabela de keep_alive_logs ou atletas (pesquisa no banco)
-    const selectResponse = await fetch(`${cleanUrl}/rest/v1/keep_alive_logs?select=id,pinged_at&limit=1`, {
-      method: 'GET',
-      headers: {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
-        'Content-Type': 'application/json'
-      }
-    });
-
-    // 2. Insere um novo registro de pulso/ping no banco de dados
-    const insertResponse = await fetch(`${cleanUrl}/rest/v1/keep_alive_logs`, {
-      method: 'POST',
-      headers: {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
-        'Content-Type': 'application/json',
-        'Prefer': 'return=minimal'
-      },
-      body: JSON.stringify({
-        source: 'vercel_cron_keep_alive',
-        status: 'active',
-        pinged_at: new Date().toISOString()
-      })
-    });
-
-    // 3. Autolimpeza periódica: remove logs com mais de 15 dias para manter o banco leve (< 1 MB)
-    try {
-      const fifteenDaysAgo = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
-      await fetch(`${cleanUrl}/rest/v1/keep_alive_logs?pinged_at=lt.${fifteenDaysAgo}`, {
-        method: 'DELETE',
+    // Executa leitura rápida + registro de pulso em paralelo para menor tempo de resposta
+    const [selectRes, insertRes] = await Promise.allSettled([
+      fetch(`${cleanUrl}/rest/v1/keep_alive_logs?select=id&limit=1`, {
+        method: 'GET',
         headers: {
           'apikey': supabaseKey,
           'Authorization': `Bearer ${supabaseKey}`,
           'Content-Type': 'application/json'
-        }
-      });
-    } catch (cleanErr) {
-      // Ignora erro de limpeza se tabela não suportar delete anônimo
-    }
+        },
+        signal
+      }),
+      fetch(`${cleanUrl}/rest/v1/keep_alive_logs`, {
+        method: 'POST',
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${supabaseKey}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({
+          source: 'vercel_cron_keep_alive',
+          status: 'active',
+          pinged_at: nowIso
+        }),
+        signal
+      })
+    ]);
 
-    const isSuccess = selectResponse.ok || insertResponse.ok;
+    const selectResponse = selectRes.status === 'fulfilled' ? selectRes.value : null;
+    const insertResponse = insertRes.status === 'fulfilled' ? insertRes.value : null;
+    const isSuccess = Boolean((selectResponse && selectResponse.ok) || (insertResponse && insertResponse.ok));
 
     return res.status(200).json({
       success: isSuccess,
       status: 'active',
       database: 'Supabase mantido ativo e otimizado com sucesso!',
-      readStatus: selectResponse.status,
-      writeStatus: insertResponse.status,
-      timestamp: new Date().toISOString()
+      readStatus: selectResponse ? selectResponse.status : 0,
+      writeStatus: insertResponse ? insertResponse.status : 0,
+      timestamp: nowIso
     });
   } catch (error) {
     console.error('Erro no ping keep-alive Supabase:', error);
