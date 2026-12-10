@@ -16244,8 +16244,10 @@ $;
         // Ao atualizar o site (F5 ou abertura), gera automaticamente um novo código de federado único
         generateFederatedNumber(true);
 
-        // Inicializa listener em tempo real para sincronização do layout da carteira
+        // Inicializa migração do navegador -> banco e listener em tempo real global
+        migrarDadosNavegadorParaBanco();
         initStudioRealtimeSync();
+        initGlobalRealtimeSync();
       } catch (e) {
         console.warn("Aviso na inicialização do painel:", e);
       }
@@ -16281,6 +16283,66 @@ $;
             })
             .subscribe();
         } catch (e) {}
+      }
+    }
+
+    // Sincronização em tempo real global: atletas, notícias, galeria e configurações
+    async function migrarDadosNavegadorParaBanco() {
+      if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
+      try {
+        const nowIso = new Date().toISOString();
+        const chavesLocal = [
+          { lsKey: 'fpeft_news_items', dbChave: 'fpeft_news_items' },
+          { lsKey: 'fpeft_gallery_items', dbChave: 'fpeft_gallery_items' }
+        ];
+
+        for (const item of chavesLocal) {
+          const raw = localStorage.getItem(item.lsKey);
+          if (!raw) continue;
+          try {
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed) || parsed.length === 0) continue;
+            const { data: existing } = await safeSupabaseCall(
+              supabaseClient.from('configuracoes').select('valor').eq('chave', item.dbChave).maybeSingle(),
+              2500
+            ).catch(() => ({ data: null }));
+            if (!existing || !existing.valor) {
+              await safeSupabaseCall(
+                supabaseClient.from('configuracoes').upsert([{
+                  chave: item.dbChave,
+                  valor: JSON.stringify(parsed),
+                  updated_at: nowIso
+                }], { onConflict: 'chave' }),
+                3000
+              ).catch(() => null);
+            }
+          } catch {}
+        }
+      } catch (e) {
+        console.warn('Aviso na migração de dados do navegador:', e);
+      }
+    }
+
+    function initGlobalRealtimeSync() {
+      if (typeof supabaseClient === 'undefined' || !supabaseClient || typeof supabaseClient.channel !== 'function') return;
+      try {
+        supabaseClient.channel('realtime_fpeft_global_sync')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'atletas' }, () => {
+            if (typeof loadAthletesFromSupabase === 'function') {
+              loadAthletesFromSupabase(true);
+            }
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracoes' }, (payload) => {
+            const chave = payload && payload.new ? payload.new.chave : '';
+            if (chave === 'fpeft_news_items' && typeof loadNews === 'function') {
+              loadNews();
+            } else if (chave === 'fpeft_gallery_items' && typeof loadGallery === 'function') {
+              loadGallery();
+            }
+          })
+          .subscribe();
+      } catch (e) {
+        console.warn('Aviso ao iniciar Realtime global:', e);
       }
     }
 
