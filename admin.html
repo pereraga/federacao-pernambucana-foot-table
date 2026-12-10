@@ -3047,9 +3047,13 @@
     }
     let supabaseClient = null;
 
-    // Configurações do Banco Reserva / Failover (Segundo Supabase)
-    const DEFAULT_SUPABASE_SECONDARY_URL = "https://xvqsysfqbkfsogkwtbal.supabase.co";
-    const DEFAULT_SUPABASE_SECONDARY_ANON_KEY = "sb_publishable_2T1UD0EYvVBlIqCvnX5VHw_K6mmAn3M";
+    // Configurações do Banco Reserva / Failover (Segundo Supabase - Recebe novos cadastros)
+    const DEFAULT_SUPABASE_SECONDARY_URL = "https://ibsgvkhhqjjtgadykhwl.supabase.co";
+    const DEFAULT_SUPABASE_SECONDARY_ANON_KEY = "sb_publishable_9JnfgqMyvn6zTF9HS7p9cg_yzYHux-B";
+    if ((localStorage.getItem('pe_supabase_secondary_url') || '').includes('xvqsysfqbkfsogkwtbal')) {
+      localStorage.setItem('pe_supabase_secondary_url', DEFAULT_SUPABASE_SECONDARY_URL);
+      localStorage.setItem('pe_supabase_secondary_anon_key', DEFAULT_SUPABASE_SECONDARY_ANON_KEY);
+    }
     let SUPABASE_SECONDARY_URL = localStorage.getItem('pe_supabase_secondary_url') || DEFAULT_SUPABASE_SECONDARY_URL;
     let SUPABASE_SECONDARY_ANON_KEY = localStorage.getItem('pe_supabase_secondary_anon_key') || DEFAULT_SUPABASE_SECONDARY_ANON_KEY;
     let IS_DUAL_WRITE_ENABLED = localStorage.getItem('pe_supabase_dual_write') !== 'false';
@@ -14036,6 +14040,55 @@ $;
         return false;
       }
     }
+
+    /* FUNÇÃO ORGANIZADORA DO 2º BANCO DE DADOS (ARMAZENA NOVOS REGISTROS) */
+    async function organizarSegundoBancoDados() {
+      if (!supabaseSecondaryClient) return { ok: false, total: 0, organizados: 0 };
+      try {
+        const { data, error } = await safeSupabaseCall(
+          supabaseSecondaryClient
+            .from('atletas')
+            .select('id, codigo, nome, cpf, status, categoria, modalidade, municipio, clube, federado, validade, foto_url, nascimento, telefone, created_at')
+            .order('created_at', { ascending: false }),
+          4000
+        );
+        if (error || !Array.isArray(data)) return { ok: false, total: 0, organizados: 0 };
+
+        const mapaPorCodigo = new Map();
+        const duplicadosIds = [];
+        for (const item of data) {
+          const cod = String(item.codigo || '').trim();
+          if (!cod) continue;
+          if (!mapaPorCodigo.has(cod)) {
+            mapaPorCodigo.set(cod, {
+              ...item,
+              codigo: cod,
+              nome: String(item.nome || '').trim().toUpperCase(),
+              status: String(item.status || 'HOMOLOGADO').trim().toUpperCase()
+            });
+          } else if (item.id) {
+            duplicadosIds.push(item.id);
+          }
+        }
+
+        if (duplicadosIds.length > 0) {
+          await safeSupabaseCall(
+            supabaseSecondaryClient.from('atletas').delete().in('id', duplicadosIds),
+            3000
+          ).catch(() => null);
+        }
+
+        const listaOrganizada = Array.from(mapaPorCodigo.values()).sort((a, b) =>
+          (a.nome || '').localeCompare(b.nome || '', 'pt-BR')
+        );
+        window._db2OrganizedAthletes = listaOrganizada;
+        return { ok: true, total: data.length, organizados: listaOrganizada.length, removidos: duplicadosIds.length };
+      } catch (err) {
+        console.warn('Erro ao organizar 2º banco:', err);
+        return { ok: false, total: 0, organizados: 0 };
+      }
+    }
+    window.organizarSegundoBancoDados = organizarSegundoBancoDados;
 
     /* RECONCILIAÇÃO INTERMEDIÁRIA AUTOMÁTICA EM SEGUNDO PLANO (SEM BOTÕES) */
     async function reconcileDatabasesIntermediary() {

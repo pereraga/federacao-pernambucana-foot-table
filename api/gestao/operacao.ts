@@ -66,8 +66,8 @@ export default async function handler(req: ExtendedRequest, res: ServerResponse)
 
       // Grava no Banco 2
       try {
-        const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://xvqsysfqbkfsogkwtbal.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
-        const secKey = process.env.SUPABASE_SECONDARY_SERVICE_ROLE_KEY || process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_2T1UD0EYvVBlIqCvnX5VHw_K6mmAn3M';
+        const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://ibsgvkhhqjjtgadykhwl.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+        const secKey = process.env.SUPABASE_SECONDARY_SERVICE_ROLE_KEY || process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_9JnfgqMyvn6zTF9HS7p9cg_yzYHux-B';
         if (secUrl && secKey) {
           const secSupabase = createClient(secUrl, secKey);
           await secSupabase.from('configuracoes').upsert([{ chave: 'carteira_studio_layout', valor: payloadStr, updated_at: nowIso }], { onConflict: 'chave' }).catch(() => null);
@@ -107,8 +107,8 @@ export default async function handler(req: ExtendedRequest, res: ServerResponse)
 
     // Executa no Banco 2
     try {
-      const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://xvqsysfqbkfsogkwtbal.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
-      const secKey = process.env.SUPABASE_SECONDARY_SERVICE_ROLE_KEY || process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_2T1UD0EYvVBlIqCvnX5VHw_K6mmAn3M';
+      const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://ibsgvkhhqjjtgadykhwl.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+      const secKey = process.env.SUPABASE_SECONDARY_SERVICE_ROLE_KEY || process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_9JnfgqMyvn6zTF9HS7p9cg_yzYHux-B';
       if (secUrl && secKey) {
         const secSupabase = createClient(secUrl, secKey);
         await secSupabase.from('atletas').delete().eq('codigo', cleanCode).catch(() => null);
@@ -219,8 +219,8 @@ export default async function handler(req: ExtendedRequest, res: ServerResponse)
   }
 
   // Espelhamento assíncrono no banco de dados secundário/reserva (se configurado)
-  const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://xvqsysfqbkfsogkwtbal.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
-  const secKey = process.env.SUPABASE_SECONDARY_SERVICE_ROLE_KEY || process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_2T1UD0EYvVBlIqCvnX5VHw_K6mmAn3M';
+  const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://ibsgvkhhqjjtgadykhwl.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+  const secKey = process.env.SUPABASE_SECONDARY_SERVICE_ROLE_KEY || process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_9JnfgqMyvn6zTF9HS7p9cg_yzYHux-B';
   if (secUrl && secKey) {
     (async () => {
       try {

@@ -112,8 +112,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     let supabaseKey = process.env.SUPABASE_ANON_KEY || 'sb_publishable_vvqh9vB0Dr0EqR9JGhy4kA_XnJ-9h0z';
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://xvqsysfqbkfsogkwtbal.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
-    const secKey = process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_2T1UD0EYvVBlIqCvnX5VHw_K6mmAn3M';
+    const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://ibsgvkhhqjjtgadykhwl.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+    const secKey = process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_9JnfgqMyvn6zTF9HS7p9cg_yzYHux-B';
     const secSupabase = (secUrl && secKey) ? createClient(secUrl, secKey) : null;
 
     let athleteFound: any = null;
@@ -298,8 +298,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
   } catch (err) {
     // Falha de rede ou timeout no Supabase primário: tenta failover no banco de dados reserva
-    const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://xvqsysfqbkfsogkwtbal.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
-    const secKey = process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_2T1UD0EYvVBlIqCvnX5VHw_K6mmAn3M';
+    const secUrl = (process.env.SUPABASE_SECONDARY_URL || 'https://ibsgvkhhqjjtgadykhwl.supabase.co').replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+    const secKey = process.env.SUPABASE_SECONDARY_ANON_KEY || 'sb_publishable_9JnfgqMyvn6zTF9HS7p9cg_yzYHux-B';
 
     if (secUrl && secKey) {
       try {
