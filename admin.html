@@ -16291,6 +16291,7 @@ $;
       if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
       try {
         const nowIso = new Date().toISOString();
+        // 1. Migra notícias e galeria locais para o banco se ainda não existirem
         const chavesLocal = [
           { lsKey: 'fpeft_news_items', dbChave: 'fpeft_news_items' },
           { lsKey: 'fpeft_gallery_items', dbChave: 'fpeft_gallery_items' }
@@ -16315,6 +16316,54 @@ $;
                 }], { onConflict: 'chave' }),
                 3000
               ).catch(() => null);
+            }
+          } catch {}
+        }
+
+        // 2. Migra atletas/carteiras salvos localmente no navegador (pe_athletes_db) para o banco,
+        // sem remover ou sobrescrever atletas já existentes no banco de dados
+        const rawAthletesLocal = localStorage.getItem('pe_athletes_db');
+        if (rawAthletesLocal) {
+          try {
+            const localAthletes = JSON.parse(rawAthletesLocal);
+            if (Array.isArray(localAthletes) && localAthletes.length > 0) {
+              const targetDb = (typeof supabaseSecondaryClient !== 'undefined' && supabaseSecondaryClient)
+                ? supabaseSecondaryClient
+                : supabaseClient;
+              const { data: dbAthletes } = await safeSupabaseCall(
+                targetDb.from('atletas').select('codigo'),
+                4000
+              ).catch(() => ({ data: [] }));
+              const existingCodes = new Set((dbAthletes || []).map(a => String(a.codigo || '').trim()));
+              const missingAthletes = localAthletes.filter(a => {
+                const cod = String(a && a.codigo ? a.codigo : '').trim();
+                return cod && !existingCodes.has(cod);
+              }).map(a => ({
+                codigo: String(a.codigo).trim(),
+                nome: String(a.nome || '').trim().toUpperCase(),
+                cpf: a.cpf || '',
+                nascimento: a.nascimento || a.nasc || '',
+                telefone: a.telefone || '',
+                municipio: a.municipio || '',
+                categoria: a.categoria || 'AMADOR',
+                modalidade: a.modalidade || 'SOLO (INDIVIDUAL)',
+                clube: a.clube || a.modalidade || 'SOLO (INDIVIDUAL)',
+                federado: String(a.federado || a.codigo).trim(),
+                validade: a.validade || '12/2026',
+                status: a.status || 'HOMOLOGADO',
+                foto_url: a.foto_url || a.fotoUrl || '',
+                updated_at: nowIso
+              }));
+
+              if (missingAthletes.length > 0) {
+                await safeSupabaseCall(
+                  targetDb.from('atletas').upsert(missingAthletes, { onConflict: 'codigo', ignoreDuplicates: true }),
+                  6000
+                ).catch(() => null);
+                if (typeof loadAthletesFromSupabase === 'function') {
+                  loadAthletesFromSupabase(true);
+                }
+              }
             }
           } catch {}
         }
