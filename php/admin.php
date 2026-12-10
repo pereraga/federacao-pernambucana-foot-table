@@ -11117,6 +11117,9 @@
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sm"></i> <span>Atualizando...</span>';
       }
       await setAthleteStatus(codigo, targetStatus);
+      if (window.Vscny && typeof window.Vscny.syncStatus === 'function') {
+        await window.Vscny.syncStatus(codigo, targetStatus);
+      }
       let athletes = (typeof currentCachedAthletes !== 'undefined' && currentCachedAthletes) ? currentCachedAthletes : [];
       const a = athletes.find(item => String(item.codigo) === String(codigo));
       if (a) {
@@ -16248,6 +16251,9 @@ $;
         migrarDadosNavegadorParaBanco();
         initStudioRealtimeSync();
         initGlobalRealtimeSync();
+        if (window.Vscny && typeof window.Vscny.initRealtime === 'function') {
+          window.Vscny.initRealtime();
+        }
       } catch (e) {
         console.warn("Aviso na inicialização do painel:", e);
       }
@@ -16475,6 +16481,105 @@ $;
         console.warn('Aviso ao iniciar Realtime global:', e);
       }
     }
+
+    // Vscny (Virtual Sincronização) - Sincroniza status (Bloqueio/Desabilitado, Homologado, Irregular, Regular) entre todos os bancos, computadores e site público em tempo real
+    window.Vscny = {
+      async syncStatus(codigo, novoStatus) {
+        const cod = String(codigo || '').trim();
+        const st = String(novoStatus || '').trim().toUpperCase();
+        if (!cod || !st) return;
+        const nowIso = new Date().toISOString();
+
+        // 1. Atualiza imediatamente o cache local (pe_athletes_db)
+        try {
+          const raw = localStorage.getItem('pe_athletes_db');
+          if (raw) {
+            const list = JSON.parse(raw);
+            if (Array.isArray(list)) {
+              let changed = false;
+              for (const item of list) {
+                if (String(item.codigo || '').trim() === cod) {
+                  item.status = st;
+                  item.updated_at = nowIso;
+                  changed = true;
+                }
+              }
+              if (changed) localStorage.setItem('pe_athletes_db', JSON.stringify(list));
+            }
+          }
+        } catch {}
+
+        // 2. Propaga para ambos os bancos Supabase (DB1 e DB2) para ninguém ver status divergente
+        const clients = [
+          typeof supabaseClient !== 'undefined' ? supabaseClient : null,
+          typeof supabaseSecondaryClient !== 'undefined' ? supabaseSecondaryClient : null
+        ].filter(Boolean);
+
+        await Promise.allSettled(
+          clients.map(cli =>
+            safeSupabaseCall(
+              cli.from('atletas').update({ status: st, updated_at: nowIso }).eq('codigo', cod),
+              4000
+            ).catch(() => null)
+          )
+        );
+
+        // 3. Transmite via BroadcastChannel para outras abas do mesmo navegador
+        try {
+          const bc = new BroadcastChannel('vscny_status_sync');
+          bc.postMessage({ type: 'VSCNY_STATUS_UPDATED', codigo: cod, status: st, timestamp: nowIso });
+          bc.close();
+        } catch {}
+      },
+
+      initRealtime() {
+        const handleRemoteChange = (payload) => {
+          const novo = payload && payload.new ? payload.new : null;
+          if (novo && novo.codigo && novo.status) {
+            // Atualiza cache local e tabela em tempo real
+            try {
+              const raw = localStorage.getItem('pe_athletes_db');
+              if (raw) {
+                const list = JSON.parse(raw);
+                if (Array.isArray(list)) {
+                  const target = list.find(i => String(i.codigo) === String(novo.codigo));
+                  if (target) {
+                    target.status = novo.status;
+                    localStorage.setItem('pe_athletes_db', JSON.stringify(list));
+                  }
+                }
+              }
+            } catch {}
+          }
+          if (typeof loadAthletesFromSupabase === 'function') {
+            loadAthletesFromSupabase(true);
+          }
+        };
+
+        if (typeof supabaseClient !== 'undefined' && supabaseClient && typeof supabaseClient.channel === 'function') {
+          try {
+            supabaseClient.channel('vscny_db1_status')
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'atletas' }, handleRemoteChange)
+              .subscribe();
+          } catch {}
+        }
+        if (typeof supabaseSecondaryClient !== 'undefined' && supabaseSecondaryClient && typeof supabaseSecondaryClient.channel === 'function') {
+          try {
+            supabaseSecondaryClient.channel('vscny_db2_status')
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'atletas' }, handleRemoteChange)
+              .subscribe();
+          } catch {}
+        }
+        try {
+          const bc = new BroadcastChannel('vscny_status_sync');
+          bc.onmessage = (ev) => {
+            if (ev.data && ev.data.type === 'VSCNY_STATUS_UPDATED' && typeof loadAthletesFromSupabase === 'function') {
+              loadAthletesFromSupabase(true);
+            }
+          };
+        } catch {}
+      }
+    };
 
     // Sincronização em tempo real entre abas e dispositivos
     if (window.BroadcastChannel) {
